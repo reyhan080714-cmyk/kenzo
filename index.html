@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sejarah LOZ Fast Racers — Official Blog</title>
+    <style>
+        :root {
+            --bg-dark: #0f1115;
+            --card-bg: #181b22;
+            --accent: #ff3e3e;
+            --accent-hover: #d92b2b;
+            --text-main: #f1f5f9;
+            --text-muted: #94a3b8;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { background-color: var(--bg-dark); color: var(--text-main); line-height: 1.6; }
+        
+        header {
+            background: linear-gradient(135deg, #181b22 0%, #090a0d 100%);
+            border-bottom: 3px solid var(--accent);
+            padding: 2rem 1rem;
+            text-align: center;
+        }
+        header h1 { font-size: 2.5rem; letter-spacing: 2px; text-transform: uppercase; }
+        header h1 span { color: var(--accent); }
+        header p { color: var(--text-muted); margin-top: 0.5rem; }
+
+        .nav-bar {
+            max-width: 900px;
+            margin: 1rem auto;
+            padding: 0 1rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .btn {
+            background: var(--accent);
+            color: white;
+            border: none;
+            padding: 0.6rem 1.2rem;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: 0.2s;
+        }
+        .btn:hover { background: var(--accent-hover); }
+        .btn-secondary { background: #334155; }
+        .btn-secondary:hover { background: #475569; }
+
+        .container { max-width: 900px; margin: 1.5rem auto; padding: 0 1rem; }
+
+        .post-card {
+            background: var(--card-bg);
+            border-radius: 10px;
+            padding: 1.8rem;
+            margin-bottom: 1.5rem;
+            border-left: 4px solid var(--accent);
+            box-shadow: 0 4px 15px rgba(0,0,0,0.4);
+        }
+        .post-meta { font-size: 0.85rem; color: var(--accent); font-weight: bold; margin-bottom: 0.4rem; text-transform: uppercase; }
+        .post-title { font-size: 1.6rem; margin-bottom: 1rem; }
+        .post-content { color: #cbd5e1; white-space: pre-line; }
+
+        .admin-controls {
+            margin-top: 1.2rem;
+            padding-top: 1rem;
+            border-top: 1px solid #2d3340;
+            display: flex;
+            gap: 0.5rem;
+        }
+
+        /* Modal / Form Editor */
+        .editor-box {
+            background: var(--card-bg);
+            padding: 1.5rem;
+            border-radius: 10px;
+            margin-bottom: 2rem;
+            border: 1px solid var(--accent);
+            display: none;
+        }
+        .editor-box input, .editor-box textarea {
+            width: 100%;
+            padding: 0.8rem;
+            margin: 0.5rem 0 1rem 0;
+            background: #0f1115;
+            border: 1px solid #334155;
+            color: white;
+            border-radius: 6px;
+        }
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>LOZ <span>FAST RACERS</span></h1>
+    <p>Arsip Resmi & Sejarah Perjalanan Komunitas Balap</p>
+</header>
+
+<div class="nav-bar">
+    <span id="status-role" style="color: var(--text-muted); font-size: 0.9rem;">Mode Pengunjung</span>
+    <div>
+        <button id="btn-new-post" class="btn hidden" onclick="openEditor()">+ Tambah Bab Sejarah</button>
+        <button id="btn-login" class="btn btn-secondary" onclick="loginOwner()">🔒 Login Pemilik</button>
+        <button id="btn-logout" class="btn btn-secondary hidden" onclick="logoutOwner()">Keluar</button>
+    </div>
+</div>
+
+<div class="container">
+    <!-- Form Editor Khusus Pemilik -->
+    <div id="editor-box" class="editor-box">
+        <h3 id="editor-heading">Tambah Sejarah Baru</h3>
+        <input type="hidden" id="edit-post-id">
+        <label>Era / Tahun (Contoh: Era Awal 2022)</label>
+        <input type="text" id="post-era" placeholder="Masukkan tahun atau era...">
+        <label>Judul Bab Sejarah</label>
+        <input type="text" id="post-title" placeholder="Judul peristiwa...">
+        <label>Isi Cerita Sejarah</label>
+        <textarea id="post-content" rows="6" placeholder="Tuliskan sejarah lengkap LOZ Fast Racers di sini..."></textarea>
+        <button class="btn" onclick="savePost()">💾 Simpan Perubahan</button>
+        <button class="btn btn-secondary" onclick="closeEditor()">Batal</button>
+    </div>
+
+    <!-- Daftar Artikel Sejarah -->
+    <div id="posts-container">
+        <p style="text-align: center; color: var(--text-muted);">Memuat sejarah LOZ Fast Racers...</p>
+    </div>
+</div>
+
+<!-- Firebase SDK -->
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+    import { getAuth, signInWithPopup, GoogleAuthProvider, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+    import { getFirestore, collection, addDoc, getDocs, updateDoc, deleteDoc, doc, orderBy, query, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+    // ================= KONFIGURASI FIREBASE ANDA =================
+    const firebaseConfig = {
+        apiKey: "ISI_API_KEY_FIREBASE_ANDA",
+        authDomain: "PROJECT_ID.firebaseapp.com",
+        projectId: "PROJECT_ID",
+        storageBucket: "PROJECT_ID.appspot.com",
+        messagingSenderId: "SENDER_ID",
+        appId: "APP_ID"
+    };
+
+    // GANTI DENGAN EMAIL GOOGLE MILIK ANDA (Hanya email ini yang bisa mengedit!)
+    const OWNER_EMAIL = "emailpemilik@gmail.com";
+    // ==============================================================
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+    const provider = new GoogleAuthProvider();
+
+    let isOwner = false;
+
+    // Cek Status Login
+    onAuthStateChanged(auth, (user) => {
+        if (user && user.email === OWNER_EMAIL) {
+            isOwner = true;
+            document.getElementById("status-role").innerText = `👑 Mode Pemilik (${user.email})`;
+            document.getElementById("btn-login").classList.add("hidden");
+            document.getElementById("btn-logout").classList.remove("hidden");
+            document.getElementById("btn-new-post").classList.remove("hidden");
+        } else {
+            if (user) {
+                alert("Akses Ditolak: Akun ini bukan pemilik website LOZ Fast Racers.");
+                signOut(auth);
+            }
+            isOwner = false;
+            document.getElementById("status-role").innerText = "Mode Pengunjung";
+            document.getElementById("btn-login").classList.remove("hidden");
+            document.getElementById("btn-logout").classList.add("hidden");
+            document.getElementById("btn-new-post").classList.add("hidden");
+            closeEditor();
+        }
+        loadPosts();
+    });
+
+    window.loginOwner = async () => {
+        try {
+            await signInWithPopup(auth, provider);
+        } catch (err) {
+            alert("Gagal login: " + err.message);
+        }
+    };
+
+    window.logoutOwner = () => signOut(auth);
+
+    // Memuat Data Sejarah
+    async function loadPosts() {
+        const container = document.getElementById("posts-container");
+        container.innerHTML = "";
+        const q = query(collection(db, "sejarah_loz"), orderBy("createdAt", "asc"));
+        const snapshot = await getDocs(q);
+
+        if (snapshot.empty) {
+            container.innerHTML = `<div class="post-card"><p>Belum ada catatan sejarah yang ditulis.</p></div>`;
+            return;
+        }
+
+        snapshot.forEach((docSnap) => {
+            const data = docSnap.data();
+            const id = docSnap.id;
+            const adminHtml = isOwner ? `
+                <div class="admin-controls">
+                    <button class="btn btn-secondary" onclick="editPost('${id}', '${escapeHtml(data.era)}', '${escapeHtml(data.title)}', \`${escapeHtml(data.content)}\`)">✏️ Edit</button>
+                    <button class="btn" onclick="deletePost('${id}')">🗑️ Hapus</button>
+                </div>` : "";
+
+            container.innerHTML += `
+                <div class="post-card">
+                    <div class="post-meta">${data.era}</div>
+                    <h2 class="post-title">${data.title}</h2>
+                    <div class="post-content">${data.content}</div>
+                    ${adminHtml}
+                </div>
+            `;
+        });
+    }
+
+    window.openEditor = () => {
+        document.getElementById("editor-heading").innerText = "Tambah Sejarah Baru";
+        document.getElementById("edit-post-id").value = "";
+        document.getElementById("post-era").value = "";
+        document.getElementById("post-title").value = "";
+        document.getElementById("post-content").value = "";
+        document.getElementById("editor-box").style.display = "block";
+    };
+
+    window.closeEditor = () => {
+        document.getElementById("editor-box").style.display = "none";
+    };
+
+    window.editPost = (id, era, title, content) => {
+        document.getElementById("editor-heading").innerText = "Edit Sejarah";
+        document.getElementById("edit-post-id").value = id;
+        document.getElementById("post-era").value = era;
+        document.getElementById("post-title").value = title;
+        document.getElementById("post-content").value = content;
+        document.getElementById("editor-box").style.display = "block";
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    window.savePost = async () => {
+        if (!isOwner) return;
+        const id = document.getElementById("edit-post-id").value;
+        const era = document.getElementById("post-era").value;
+        const title = document.getElementById("post-title").value;
+        const content = document.getElementById("post-content").value;
+
+        if (!era || !title || !content) return alert("Semua kolom wajib diisi!");
+
+        if (id) {
+            await updateDoc(doc(db, "sejarah_loz", id), { era, title, content });
+        } else {
+            await addDoc(collection(db, "sejarah_loz"), {
+                era, title, content, createdAt: serverTimestamp()
+            });
+        }
+        closeEditor();
+        loadPosts();
+    };
+
+    window.deletePost = async (id) => {
+        if (!isOwner) return;
+        if (confirm("Yakin ingin menghapus bagian sejarah ini?")) {
+            await deleteDoc(doc(db, "sejarah_loz", id));
+            loadPosts();
+        }
+    };
+
+    function escapeHtml(text) {
+        return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+    }
+</script>
+
+</body>
+</html>
